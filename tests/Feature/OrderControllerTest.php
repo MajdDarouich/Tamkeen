@@ -1,8 +1,10 @@
 <?php
 
+use App\Mail\OrderMail;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
 
 it('creates an order from available products and calculates its total', function () {
@@ -191,6 +193,8 @@ it('lets superadmins confirm pending orders', function () {
     $admin = User::factory()->create();
     $admin->assignRole($role);
 
+    Mail::fake();
+
     $this->actingAs($admin)->patch("/orders/{$order->id}/confirm")
         ->assertRedirect();
 
@@ -198,6 +202,58 @@ it('lets superadmins confirm pending orders', function () {
         'id' => $order->id,
         'status' => 'confirmed',
     ]);
+
+    Mail::assertQueued(OrderMail::class, function (OrderMail $mail) use ($admin, $order): bool {
+        return $mail->hasTo($admin->email) && $mail->order->is($order);
+    });
+});
+
+it('keeps the order confirmed and warns when the admin email cannot be queued', function () {
+    $customer = Customer::create([
+        'name' => 'Order Customer',
+        'phone_number' => '00111111111',
+        'password' => 'customer-password',
+    ]);
+    $order = $customer->orders()->create(['total_amount' => '10.00']);
+    $role = Role::firstOrCreate(['name' => 'SuperAdmin', 'guard_name' => 'web']);
+    $admin = User::factory()->create();
+    $admin->assignRole($role);
+
+    Mail::shouldReceive('to')
+        ->once()
+        ->with($admin->email)
+        ->andThrow(new RuntimeException('Queue unavailable'));
+
+    $this->actingAs($admin)->patch("/orders/{$order->id}/confirm")
+        ->assertRedirect()
+        ->assertSessionHas(
+            'warning',
+            'Order confirmed, but the admin email could not be queued. Check the application logs.',
+        );
+
+    $this->assertDatabaseHas('orders', [
+        'id' => $order->id,
+        'status' => 'confirmed',
+    ]);
+});
+
+it('renders the confirmed order summary in the admin email', function () {
+    $customer = Customer::create([
+        'name' => 'Order Customer',
+        'phone_number' => '00111111111',
+        'password' => 'customer-password',
+    ]);
+    $order = $customer->orders()->create([
+        'status' => 'confirmed',
+        'total_amount' => '12.50',
+    ]);
+
+    $mail = new OrderMail($order);
+
+    $mail->assertHasSubject("Order #{$order->id} confirmation");
+    $mail->assertSeeInHtml('Order confirmation notification');
+    $mail->assertSeeInHtml('#'.$order->id);
+    $mail->assertSeeInHtml('12.50');
 });
 
 it('returns 404 when a customer tries to cancel another customers order', function () {
@@ -232,6 +288,8 @@ it('returns 403 when a non-superadmin tries to confirm an order', function () {
     $order = $customer->orders()->create(['total_amount' => '10.00']);
     $user = User::factory()->create();
 
+    Mail::fake();
+
     $this->actingAs($user)->patch("/orders/{$order->id}/confirm")
         ->assertForbidden();
 
@@ -239,4 +297,6 @@ it('returns 403 when a non-superadmin tries to confirm an order', function () {
         'id' => $order->id,
         'status' => 'pending',
     ]);
+
+    Mail::assertNothingQueued();
 });

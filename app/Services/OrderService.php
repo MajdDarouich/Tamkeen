@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use App\OrderStatusEnum;
 use App\ProductStatusEnum;
 use Illuminate\Auth\AuthenticationException;
@@ -18,6 +19,10 @@ use Illuminate\View\View;
 
 class OrderService
 {
+    public function __construct(
+        private readonly OrderConfirmationEmailService $orderConfirmationEmailService,
+    ) {}
+
     public function index(Request $request): JsonResponse|View
     {
         if ($request->routeIs('api.customer.orders.index')) {
@@ -151,9 +156,9 @@ class OrderService
         return response()->noContent();
     }
 
-    public function confirm(Order $order): RedirectResponse
+    public function confirm(Request $request, Order $order): RedirectResponse
     {
-        DB::transaction(function () use ($order): void {
+        $confirmedOrder = DB::transaction(function () use ($order): Order {
             $lockedOrder = Order::query()
                 ->whereKey($order->getKey())
                 ->lockForUpdate()
@@ -166,9 +171,24 @@ class OrderService
             }
 
             $lockedOrder->update(['status' => OrderStatusEnum::Confirmed]);
+
+            return $lockedOrder;
         });
 
-        return back()->with('status', 'Order confirmed successfully.');
+        $admin = $request->user('web');
+
+        if (! $admin instanceof User) {
+            throw new AuthenticationException;
+        }
+
+        $emailQueued = $this->orderConfirmationEmailService->queueForAdmin($confirmedOrder, $admin);
+
+        return back()->with(
+            $emailQueued ? 'status' : 'warning',
+            $emailQueued
+                ? 'Order confirmed and admin email notification queued.'
+                : 'Order confirmed, but the admin email could not be queued. Check the application logs.',
+        );
     }
 
     private function customerFromRequest(Request $request): Customer

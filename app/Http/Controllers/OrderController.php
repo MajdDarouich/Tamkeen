@@ -34,8 +34,8 @@ class OrderController extends Controller
         return $this->orderService->cancel($request, $order);
     }
 
-    public function confirm(Order $order): RedirectResponse
+    public function confirm(Request $request, Order $order): RedirectResponse
     {
-        return $this->orderService->confirm($order);
+        return $this->orderService->confirm($request, $order);
     }
 }

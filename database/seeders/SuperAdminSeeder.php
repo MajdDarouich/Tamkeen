@@ -19,7 +19,7 @@ class SuperAdminSeeder extends Seeder
     
         $admin = User::firstOrCreate([
             'name' => 'Super Admin',
-            'email' => 'majd@example.com',
+            'email' => 'majddarouich2005@gmail.com',
             'password' => Hash::Make('00000000'), 
         ]);
 

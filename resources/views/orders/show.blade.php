@@ -29,6 +29,12 @@
             </div>
         @endif
 
+        @if (session('warning'))
+            <div role="alert" class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                {{ session('warning') }}
+            </div>
+        @endif
+
         <section class="rounded-lg bg-white p-5 shadow-sm dark:bg-gray-800">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Customer</h2>
             <div class="mt-3 flex flex-col gap-1 text-sm text-gray-700 dark:text-gray-200">
