@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendProductCreatedNotification;
 use App\Models\Product;
 use App\ProductStatusEnum;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -56,6 +57,7 @@ class ProductService
         ]);
 
         $product = $this->createProduct($attributes);
+        SendProductCreatedNotification::dispatch($product->id, $product->name)->afterCommit();
 
         if ($request->expectsJson()) {
             return response()->json($product, 201);

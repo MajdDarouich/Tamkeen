@@ -1,7 +1,9 @@
 <?php
 
+use App\Jobs\SendProductCreatedNotification;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Role;
 
 it('returns paginated available products filtered by name and price', function () {
@@ -95,6 +97,7 @@ it('allows superadmins to create products with valid data', function () {
     $role = Role::firstOrCreate(['name' => 'SuperAdmin', 'guard_name' => 'web']);
     $admin = User::factory()->create();
     $admin->assignRole($role);
+    Queue::fake([SendProductCreatedNotification::class]);
 
     $response = $this->actingAs($admin)->postJson('/products', [
         'name' => 'Desk',
@@ -110,6 +113,12 @@ it('allows superadmins to create products with valid data', function () {
         'price' => 100.50,
         'status' => 'available',
     ]);
+    $product = Product::query()->where('name', 'Desk')->firstOrFail();
+    Queue::assertPushed(
+        SendProductCreatedNotification::class,
+        fn (SendProductCreatedNotification $job) => $job->productId === $product->id
+            && $job->productName === 'Desk',
+    );
 });
 
 it('creates a product from the superadmin web form and redirects to the product list', function () {
@@ -134,6 +143,7 @@ it('rejects invalid product data for superadmins', function () {
     $role = Role::firstOrCreate(['name' => 'SuperAdmin', 'guard_name' => 'web']);
     $admin = User::factory()->create();
     $admin->assignRole($role);
+    Queue::fake([SendProductCreatedNotification::class]);
 
     $this->actingAs($admin)->postJson('/products', [
         'name' => '',
@@ -141,6 +151,7 @@ it('rejects invalid product data for superadmins', function () {
     ])->assertJsonValidationErrors(['name', 'price']);
 
     $this->assertDatabaseCount('products', 0);
+    Queue::assertNotPushed(SendProductCreatedNotification::class);
 });
 
 it('allows superadmins to soft delete products', function () {

@@ -32,5 +32,10 @@
                 {{ $slot }}
             </main>
         </div>
+        @auth('web')
+            @if (auth('web')->user()->hasRole('SuperAdmin'))
+                @include('partials.firebase-notifications')
+            @endif
+        @endauth
     </body>
 </html>

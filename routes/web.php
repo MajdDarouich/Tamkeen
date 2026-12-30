@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FirebaseDeviceTokenController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -17,6 +18,8 @@ Route::middleware(['auth:web', 'role:SuperAdmin'])->group(function () {
     Route::get('products/create', [ProductController::class, 'create'])->name('products.create');
     Route::post('products', [ProductController::class, 'store'])->name('products.store');
     Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
+    Route::post('firebase/device-tokens', [FirebaseDeviceTokenController::class, 'store'])
+        ->name('firebase.device-tokens.store');
 
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
